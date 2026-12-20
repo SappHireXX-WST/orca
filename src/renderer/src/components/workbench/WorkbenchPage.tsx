@@ -8,7 +8,7 @@ import {
   RefreshCw,
   RotateCcw
 } from 'lucide-react'
-import { ORCA_BROWSER_PARTITION } from '../../../../shared/browser/browser-session-partition'
+import { CUSTOM_WORKBENCH_PARTITION } from '../../../../shared/browser/browser-session-partition'
 import { ORCA_BROWSER_GUEST_WEB_PREFERENCES_ATTRIBUTE } from '../../../../shared/browser/guest-lifecycle/browser-guest-web-preferences'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { RailPage, RailPageBody } from '@/components/rail-page/RailPage'
@@ -104,12 +104,16 @@ export default function WorkbenchPage({ active }: { active: boolean }): React.JS
     }
     el.addEventListener('did-start-loading', handleStartLoading)
     el.addEventListener('did-stop-loading', handleStopLoading)
+    el.addEventListener('did-finish-load', handleStopLoading)
+    el.addEventListener('dom-ready', handleStopLoading)
     el.addEventListener('did-navigate', handleNavigate)
     el.addEventListener('did-navigate-in-page', handleNavigate)
     el.addEventListener('did-fail-load', handleFailLoad)
     return () => {
       el.removeEventListener('did-start-loading', handleStartLoading)
       el.removeEventListener('did-stop-loading', handleStopLoading)
+      el.removeEventListener('did-finish-load', handleStopLoading)
+      el.removeEventListener('dom-ready', handleStopLoading)
       el.removeEventListener('did-navigate', handleNavigate)
       el.removeEventListener('did-navigate-in-page', handleNavigate)
       el.removeEventListener('did-fail-load', handleFailLoad)
@@ -216,9 +220,14 @@ export default function WorkbenchPage({ active }: { active: boolean }): React.JS
     }
   }, [canGoForward])
 
-  const dragStyle: React.CSSProperties | undefined = dragPassthrough
-    ? { pointerEvents: 'none' }
-    : undefined
+  const webviewStyle: React.CSSProperties = {
+    display: 'flex',
+    flex: 1,
+    width: '100%',
+    height: '100%',
+    border: 'none',
+    ...(dragPassthrough ? { pointerEvents: 'none' } : {})
+  }
 
   return (
     <div
@@ -351,12 +360,12 @@ export default function WorkbenchPage({ active }: { active: boolean }): React.JS
               ref={(node: HTMLElement | null) => {
                 webviewRef.current = node as WorkbenchWebviewElement | null
               }}
-              partition={ORCA_BROWSER_PARTITION}
+              partition={CUSTOM_WORKBENCH_PARTITION}
               webpreferences={ORCA_BROWSER_GUEST_WEB_PREFERENCES_ATTRIBUTE}
               src={homeUrl}
               title="个人工作台"
-              className="flex min-h-0 w-full flex-1 border-0 bg-background"
-              style={dragStyle}
+              className="flex min-h-0 h-full w-full flex-1 border-0 bg-background"
+              style={webviewStyle}
             />
           )}
           {loadError ? (

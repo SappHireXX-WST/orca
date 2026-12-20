@@ -11,7 +11,25 @@ import {
   isPluginFramePartition
 } from '../../plugins/panels/guest-isolation/plugin-frame-guest-registry'
 import { whenBrowserHubLoaded } from '../../browser/hub/browser-hub-loader'
+import { CUSTOM_WORKBENCH_PARTITION } from '../../../shared/browser/browser-session-partition'
 import type { BrowserWebviewHostPolicy } from './browser-webview-host-policy'
+
+function isAdmissibleCustomWorkbenchAttach(partition: string, src: string): boolean {
+  if (partition !== CUSTOM_WORKBENCH_PARTITION) {
+    return false
+  }
+  try {
+    const parsed = new URL(src)
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      (parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '::1')
+    )
+  } catch {
+    return false
+  }
+}
 
 export function installMainWindowWebviewSecurity(mainWindow: BrowserWindow): void {
   const host = mainWindow.webContents
@@ -34,11 +52,33 @@ export function installMainWindowWebviewSecurity(mainWindow: BrowserWindow): voi
     resolveMainBundleDir(__dirname),
     'plugin-frame-guest-preload.js'
   )
+  let pendingCustomWorkbenchAttaches = 0
+
   host.on('will-attach-webview', (event, webPreferences, params) => {
     const partition = typeof webPreferences.partition === 'string' ? webPreferences.partition : ''
+    const src = typeof params.src === 'string' ? params.src : ''
+    if (partition === CUSTOM_WORKBENCH_PARTITION) {
+      if (!isAdmissibleCustomWorkbenchAttach(partition, src)) {
+        event.preventDefault()
+        return
+      }
+      pendingCustomWorkbenchAttaches += 1
+      delete params.preload
+      delete (webPreferences as Record<string, unknown>).preload
+      delete (webPreferences as Record<string, unknown>).preloadURL
+      delete webPreferences.additionalArguments
+      webPreferences.nodeIntegration = false
+      webPreferences.nodeIntegrationInSubFrames = false
+      webPreferences.contextIsolation = true
+      webPreferences.sandbox = true
+      webPreferences.webSecurity = true
+      webPreferences.allowRunningInsecureContent = false
+      webPreferences.partition = CUSTOM_WORKBENCH_PARTITION
+      return
+    }
     // Plugin partitions are their own rule: never a browser guest, never another plugin's origin.
     if (isPluginFramePartition(partition)) {
-      if (!admitPluginFrameAttach(partition, typeof params.src === 'string' ? params.src : '')) {
+      if (!admitPluginFrameAttach(partition, src)) {
         event.preventDefault()
         return
       }
@@ -56,6 +96,16 @@ export function installMainWindowWebviewSecurity(mainWindow: BrowserWindow): voi
   })
 
   host.on('did-attach-webview', (_event, guest) => {
+    if (pendingCustomWorkbenchAttaches > 0) {
+      pendingCustomWorkbenchAttaches -= 1
+      guest.setWindowOpenHandler(({ url }) => {
+        if (/^https?:\/\//i.test(url)) {
+          void import('electron').then(({ shell }) => shell.openExternal(url))
+        }
+        return { action: 'deny' }
+      })
+      return
+    }
     if (attachPluginFrameGuest(guest, host)) {
       return
     }
