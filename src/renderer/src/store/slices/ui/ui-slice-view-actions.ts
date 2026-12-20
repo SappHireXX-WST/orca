@@ -184,6 +184,21 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
       set((state) => ({
         activeView: state.previousViewBeforePlugins
       })),
+    openWorkbenchPage: () => {
+      if (!isMainWindow()) {
+        routeAppViewToMainWindow({ view: 'workbench' })
+        return
+      }
+      set((state) => ({
+        activeView: 'workbench',
+        previousViewBeforeWorkbench:
+          state.activeView === 'workbench' ? state.previousViewBeforeWorkbench : state.activeView
+      }))
+    },
+    closeWorkbenchPage: () =>
+      set((state) => ({
+        activeView: state.previousViewBeforeWorkbench
+      })),
     setNewWorkspaceDraft: (draft) => set({ newWorkspaceDraft: draft }),
     clearNewWorkspaceDraft: () => set({ newWorkspaceDraft: null })
   }

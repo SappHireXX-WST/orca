@@ -1,5 +1,13 @@
 import React from 'react'
-import { BookOpen, CalendarClock, EyeOff, Files, Search, Smartphone } from 'lucide-react'
+import {
+  BookOpen,
+  CalendarClock,
+  EyeOff,
+  Files,
+  LayoutDashboard,
+  Search,
+  Smartphone
+} from 'lucide-react'
 import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { cn } from '@/lib/class-names'
@@ -46,6 +54,12 @@ export function shouldShowSkillsButton(
   return settings?.showSkillsButton === true
 }
 
+export function shouldShowWorkbenchButton(
+  settings: Partial<Pick<GlobalSettings, 'showWorkbenchButton'>> | null | undefined
+): boolean {
+  return settings?.showWorkbenchButton !== false
+}
+
 export function shouldShowAgentDashboardButton(
   settings: Partial<Pick<GlobalSettings, 'experimentalAgentDashboardPopout'>> | null | undefined
 ): boolean {
@@ -83,6 +97,7 @@ const SidebarNav = React.memo(function SidebarNav({
   const openMobilePage = appStoreActions.openMobilePage
   const openArtifactsPage = appStoreActions.openArtifactsPage
   const openSkillsPage = appStoreActions.openSkillsPage
+  const openWorkbenchPage = appStoreActions.openWorkbenchPage
   const openModal = appStoreActions.openModal
   const updateSettings = appStoreActions.updateSettings
   const activeView = useAppStoreKey('activeView')
@@ -101,12 +116,16 @@ const SidebarNav = React.memo(function SidebarNav({
   const showSkillsButton = useAppStoreKey('settings', (settings) =>
     shouldShowSkillsButton(settings)
   )
+  const showWorkbenchButton = useAppStoreKey('settings', (settings) =>
+    shouldShowWorkbenchButton(settings)
+  )
   const automationsActive = activeView === 'automations'
   // With the experimental rail on, Tasks, Automations, Artifacts, Skills and Orca Mobile live on the rail instead.
   const appRailVisible = useAppStore(selectAppRailVisible)
   const mobileActive = activeView === 'mobile'
   const artifactsActive = activeView === 'artifacts'
   const skillsActive = activeView === 'skills'
+  const workbenchActive = activeView === 'workbench'
   // The badge's paired-device lookup runs only while the list shows the Mobile row.
   const mobileOnboardingBadge = useMobileSidebarOnboardingBadge(
     !projectScoped && showMobileButton && !appRailVisible
@@ -122,6 +141,9 @@ const SidebarNav = React.memo(function SidebarNav({
   }, [updateSettings])
   const hideSkillsButton = React.useCallback(() => {
     void updateSettings({ showSkillsButton: false })
+  }, [updateSettings])
+  const hideWorkbenchButton = React.useCallback(() => {
+    void updateSettings({ showWorkbenchButton: false })
   }, [updateSettings])
 
   return (
@@ -175,6 +197,33 @@ const SidebarNav = React.memo(function SidebarNav({
       {projectScoped ? null : (
         <>
           <SetupGuideSidebarEntry />
+          {showWorkbenchButton && !appRailVisible ? (
+            <ContextMenu>
+              <ContextMenuTrigger asChild>
+                <button
+                  type="button"
+                  onClick={openWorkbenchPage}
+                  aria-current={workbenchActive ? 'page' : undefined}
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors',
+                    workbenchActive
+                      ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
+                      : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
+                  )}
+                >
+                  <LayoutDashboard
+                    className={cn(
+                      'size-4 shrink-0',
+                      !workbenchActive && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME
+                    )}
+                    strokeWidth={workbenchActive ? 2.25 : 1.75}
+                  />
+                  <span className="flex-1">工作台</span>
+                </button>
+              </ContextMenuTrigger>
+              <HideSidebarMenu onHide={hideWorkbenchButton} />
+            </ContextMenu>
+          ) : null}
           {appRailVisible ? null : (
             <React.Suspense fallback={null}>
               <LazySidebarTaskNavButton />

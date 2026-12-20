@@ -5,7 +5,8 @@ import {
   shouldShowArtifactsButton,
   shouldShowAutomationsButton,
   shouldShowMobileButton,
-  shouldShowSkillsButton
+  shouldShowSkillsButton,
+  shouldShowWorkbenchButton
 } from '@/components/sidebar/chrome/SidebarNav'
 import { navigateFromRail } from './app-rail-navigation'
 import { shouldShowPluginsRailPage } from './plugins-rail-page-visibility'
@@ -18,6 +19,7 @@ const DESTINATION_VISIBLE: Record<
   AppRailDestinationId,
   (settings: AppState['settings']) => boolean
 > = {
+  workbench: shouldShowWorkbenchButton,
   tasks: (settings) => settings?.showTasksButton !== false,
   automations: shouldShowAutomationsButton,
   artifacts: shouldShowArtifactsButton,
@@ -29,6 +31,7 @@ const DESTINATION_VISIBLE: Record<
 // The settings Settings' "Show … button" switches write, so Customize persists through the same path.
 const DESTINATION_SETTING: Record<
   AppRailDestinationId,
+  | 'showWorkbenchButton'
   | 'showTasksButton'
   | 'showAutomationsButton'
   | 'showArtifactsButton'
@@ -36,6 +39,7 @@ const DESTINATION_SETTING: Record<
   | 'showPluginsButton'
   | 'showMobileButton'
 > = {
+  workbench: 'showWorkbenchButton',
   tasks: 'showTasksButton',
   automations: 'showAutomationsButton',
   artifacts: 'showArtifactsButton',
@@ -50,6 +54,7 @@ export function setRailDestinationShown(id: AppRailDestinationId, shown: boolean
 }
 
 const DESTINATION_OPEN: Record<AppRailDestinationId, (state: AppState) => void> = {
+  workbench: (state) => state.openWorkbenchPage(),
   tasks: (state) => state.openTaskPage(),
   automations: (state) => state.openAutomationsPage(),
   artifacts: (state) => state.openArtifactsPage(),

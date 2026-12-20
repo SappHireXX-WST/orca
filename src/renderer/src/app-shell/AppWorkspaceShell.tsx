@@ -45,6 +45,7 @@ const ArtifactsPage = lazy(() => import('../components/artifacts/ArtifactsPage')
 const WorkspaceSpacePage = lazy(() => import('../components/workspace-space/WorkspaceSpacePage'))
 const MobilePage = lazy(() => import('../components/mobile/MobilePage'))
 const PluginsPage = lazy(() => import('../components/plugins/PluginsPage'))
+const WorkbenchPage = lazy(() => import('../components/workbench/WorkbenchPage'))
 const Terminal = lazy(
   withTerminalWebglPrime(() => import('../components/terminal/workbench/Terminal'))
 )
@@ -161,6 +162,10 @@ export function AppWorkspaceShell(props: {
   const [hasOpenedRightSidebar, setHasOpenedRightSidebar] = useState(layout.rightSidebarOpen)
   if (layout.rightSidebarOpen && !hasOpenedRightSidebar) {
     setHasOpenedRightSidebar(true)
+  }
+  const [hasOpenedWorkbench, setHasOpenedWorkbench] = useState(layout.activeView === 'workbench')
+  if (layout.activeView === 'workbench' && !hasOpenedWorkbench) {
+    setHasOpenedWorkbench(true)
   }
   const shouldMountRightSidebar =
     layout.showRightSidebarControls && (layout.rightSidebarOpen || hasOpenedRightSidebar)
@@ -280,6 +285,19 @@ export function AppWorkspaceShell(props: {
                         </RecoverableRenderErrorBoundary>
                       </Suspense>
                     </TerminalWorkbenchContainer>
+                  ) : null}
+                  {hasOpenedWorkbench ? (
+                    <Suspense fallback={null}>
+                      <RecoverableRenderErrorBoundary
+                        boundaryId="page.workbench"
+                        surface="page"
+                        resetKey="workbench"
+                        title="工作台页面加载异常"
+                        description="可以重试加载工作台，或切换到其他页面继续使用。"
+                      >
+                        <WorkbenchPage active={layout.activeView === 'workbench'} />
+                      </RecoverableRenderErrorBoundary>
+                    </Suspense>
                   ) : null}
                   <Suspense fallback={null}>
                     <RecoverableRenderErrorBoundary

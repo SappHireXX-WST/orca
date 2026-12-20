@@ -155,4 +155,6 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     computerAwakeMode?: ComputerAwakeMode
     /** While Keep computer awake holds, hold the display too. Off by default; Modern Standby PCs hold it regardless. */
     keepScreenOn?: boolean
+    /** Toggles the custom local workbench entry in the left sidebar / app rail. */
+    showWorkbenchButton?: boolean
   }

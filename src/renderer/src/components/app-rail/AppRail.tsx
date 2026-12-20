@@ -6,6 +6,7 @@ import {
   CalendarClock,
   Files,
   Layers,
+  LayoutDashboard,
   List,
   PanelLeftDashed,
   Smartphone
@@ -237,6 +238,8 @@ export function AppRail({
   // The list rows' labels and icons, so the rail reads the same.
   const destinationLabel = (id: AppRailDestinationId): string => {
     switch (id) {
+      case 'workbench':
+        return '工作台'
       case 'tasks':
         return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
       case 'automations':
@@ -257,21 +260,18 @@ export function AppRail({
     strokeWidth?: number,
     className?: string
   ): React.ReactNode => {
-    const props = { size, strokeWidth, className, 'aria-hidden': true }
-    switch (id) {
-      case 'tasks':
-        return <List {...props} />
-      case 'automations':
-        return <CalendarClock {...props} />
-      case 'artifacts':
-        return <Files {...props} />
-      case 'skills':
-        return <BookOpen {...props} />
-      case 'plugins':
-        return <Blocks {...props} />
-      case 'mobile':
-        return <Smartphone {...props} />
-    }
+    const Icon = (
+      {
+        workbench: LayoutDashboard,
+        tasks: List,
+        automations: CalendarClock,
+        artifacts: Files,
+        skills: BookOpen,
+        plugins: Blocks,
+        mobile: Smartphone
+      } as const
+    )[id]
+    return <Icon size={size} strokeWidth={strokeWidth} className={className} aria-hidden />
   }
   const shownDestinationSet = new Set<AppRailDestinationId>(shownDestinations)
   // Every page but Workspaces, in rail order, shown or not.

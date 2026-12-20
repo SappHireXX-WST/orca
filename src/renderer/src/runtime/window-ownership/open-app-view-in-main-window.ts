@@ -44,6 +44,9 @@ function applyMainWindowViewRequest(request: OpenInMainWindowRequest): void {
     case 'plugins':
       store.openPluginsPage()
       return
+    case 'workbench':
+      store.openWorkbenchPage()
+      return
     case 'activity':
       store.openActivityPage()
       return
