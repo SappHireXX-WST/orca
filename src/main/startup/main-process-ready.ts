@@ -17,6 +17,11 @@ export async function initializeMainProcessReady(
     )
   }
   try {
+    if (!state.isServeMode) {
+      void import('./custom-workbench-autostart').then(({ ensureCustomWorkbenchRunning }) =>
+        ensureCustomWorkbenchRunning()
+      )
+    }
     if (ORCA_DESKTOP_CORE_OWNER_IS_BACKEND && !state.isServeMode) {
       const { initializeBackendOwnedMainProcessReady } =
         await import('./main-process-ready-backend')

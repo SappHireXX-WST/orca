@@ -18,9 +18,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useWebviewDragPassthroughActive } from '@/components/browser-pane/host-guest/drag/use-webview-drag-passthrough-active'
 import { cn } from '@/lib/class-names'
 import { appStoreActions } from '@/store/actions'
-
-const DEFAULT_WORKBENCH_URL = 'http://127.0.0.1:8765/'
-const STORAGE_KEY_WORKBENCH_URL = 'orca.custom.workbench.url'
+import {
+  DEFAULT_WORKBENCH_URL,
+  normalizeWorkbenchUrl,
+  readSavedWorkbenchUrl,
+  saveWorkbenchUrl
+} from './workbench-url'
 
 type WorkbenchWebviewElement = HTMLElement & {
   src: string
@@ -40,46 +43,6 @@ type DidFailLoadEvent = Event & {
   isMainFrame?: boolean
 }
 
-function normalizeWorkbenchUrl(raw: string): string | null {
-  const trimmed = raw.trim()
-  if (!trimmed) {
-    return null
-  }
-  const withScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed) ? trimmed : `http://${trimmed}`
-  try {
-    const parsed = new URL(withScheme)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null
-    }
-    return parsed.toString()
-  } catch {
-    return null
-  }
-}
-
-function readSavedWorkbenchUrl(): string {
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY_WORKBENCH_URL)
-    if (saved) {
-      const normalized = normalizeWorkbenchUrl(saved)
-      if (normalized) {
-        return normalized
-      }
-    }
-  } catch {
-    // Ignore storage access errors and fall back to default.
-  }
-  return DEFAULT_WORKBENCH_URL
-}
-
-function saveWorkbenchUrl(url: string): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY_WORKBENCH_URL, url)
-  } catch {
-    // Ignore storage write errors.
-  }
-}
-
 export default function WorkbenchPage({ active }: { active: boolean }): React.JSX.Element {
   const [homeUrl, setHomeUrl] = useState<string>(() => readSavedWorkbenchUrl())
   const [urlInput, setUrlInput] = useState<string>(() => readSavedWorkbenchUrl())
@@ -87,6 +50,7 @@ export default function WorkbenchPage({ active }: { active: boolean }): React.JS
   const [canGoBack, setCanGoBack] = useState<boolean>(false)
   const [canGoForward, setCanGoForward] = useState<boolean>(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [autoRetryCount, setAutoRetryCount] = useState<number>(0)
   const webviewRef = useRef<WorkbenchWebviewElement | null>(null)
   const dragPassthrough = useWebviewDragPassthroughActive()
   const isWebClient = isWebClientLocation()
@@ -122,6 +86,7 @@ export default function WorkbenchPage({ active }: { active: boolean }): React.JS
     }
     const handleStopLoading = (): void => {
       setLoading(false)
+      setAutoRetryCount(0)
       syncNavState()
     }
     const handleNavigate = (): void => {
@@ -153,6 +118,7 @@ export default function WorkbenchPage({ active }: { active: boolean }): React.JS
 
   const handleReload = useCallback(() => {
     setLoadError(null)
+    setAutoRetryCount(0)
     const el = webviewRef.current
     if (el && typeof el.reload === 'function') {
       try {
@@ -166,6 +132,26 @@ export default function WorkbenchPage({ active }: { active: boolean }): React.JS
       el.src = homeUrl
     }
   }, [homeUrl])
+
+  useEffect(() => {
+    if (!active || !loadError || isWebClient || autoRetryCount >= 5) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setAutoRetryCount((count) => count + 1)
+      const el = webviewRef.current
+      if (el && typeof el.loadURL === 'function') {
+        void el.loadURL(homeUrl).catch(() => {})
+      } else if (el && typeof el.reload === 'function') {
+        try {
+          el.reload()
+        } catch {
+          // Ignore transient guest reload errors during cold boot.
+        }
+      }
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [active, autoRetryCount, homeUrl, isWebClient, loadError])
 
   const handleGoHome = useCallback(() => {
     setLoadError(null)
@@ -377,10 +363,15 @@ export default function WorkbenchPage({ active }: { active: boolean }): React.JS
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-background/95 p-6 text-center backdrop-blur-xs">
               <LayoutDashboard className="size-8 text-muted-foreground" aria-hidden />
               <div className="space-y-1">
-                <h2 className="text-sm font-semibold text-foreground">暂时无法连接到本地工作台</h2>
+                <h2 className="text-sm font-semibold text-foreground">
+                  {autoRetryCount < 5 ? '正在等待本地工作台服务启动…' : '暂时无法连接到本地工作台'}
+                </h2>
                 <p className="max-w-md text-xs text-muted-foreground">
                   目标地址：<code className="rounded bg-muted px-1.5 py-0.5">{urlInput}</code>（
-                  {loadError}）。请确认本机工作台服务已启动后重试。
+                  {loadError}）。
+                  {autoRetryCount < 5
+                    ? `正在自动重试（第 ${autoRetryCount + 1}/5 次）…`
+                    : '请确认本机工作台服务已启动后重试。'}
                 </p>
               </div>
               <div className="flex items-center gap-2 pt-1">
